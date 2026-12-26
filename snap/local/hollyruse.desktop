@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HollyRuse
+GenericName=Strategy Game
+Comment=A masked ball of bluff and nerve
+Exec=hollyruse
+Icon=${SNAP}/meta/gui/hollyruse.png
+Terminal=false
+Categories=Game;BoardGame;
+Keywords=bluff;strategy;board;masks;hidden;

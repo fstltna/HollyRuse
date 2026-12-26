@@ -1,0 +1,2063 @@
+/*
+**  HollyRuse - a masked ball of bluff and nerve for Hollywood
+**
+**  House Saffron and House Juniper share one dance floor.  Everybody wears
+**  a mask, nobody trusts anybody, and somewhere behind the rival dancers
+**  is a music box.  Find it before they find yours.
+**
+**  Run:      Hollywood HollyRuse.hws
+**  Compile:  Hollywood HollyRuse.hws -compile HollyRuse -exetype <platform>
+**
+**  The pictures and sounds are made by tools/make_art.py and
+**  tools/make_sounds.py; they are linked into the compiled program.
+*/
+
+@VERSION 7,0
+@APPTITLE "HollyRuse"
+@APPVERSION "$VER: HollyRuse 1.0 (25.12.26)"
+@APPAUTHOR "Marisa Giancarla"
+@APPDESCRIPTION "A masked ball of bluff and nerve"
+@APPIDENTIFIER "club.gameplayer.hollyruse"
+
+@DISPLAY {Title = "HollyRuse", Width = 1024, Height = 768, Sizeable = True, ScaleMode = #SCALEMODE_AUTO, FitScale = True, SmoothScale = True}
+
+@BRUSH 1, "gfx/back.png"
+@BRUSH 2, "gfx/marks.png", {LoadAlpha = True}
+@BRUSH 3, "gfx/fx.png", {LoadAlpha = True}
+@BRUSH 4, "gfx/mini.png", {LoadAlpha = True}
+@BRUSH 5, "gfx/flying.png", {LoadAlpha = True}
+@BRUSH 6, "gfx/stage.png"
+@BRUSH 10, "gfx/saffron.png", {LoadAlpha = True}
+@BRUSH 11, "gfx/juniper.png", {LoadAlpha = True}
+@BRUSH 12, "gfx/saffron_big.png", {LoadAlpha = True}
+@BRUSH 13, "gfx/juniper_big.png", {LoadAlpha = True}
+
+@SAMPLE 1, "sfx/step.wav"
+@SAMPLE 2, "sfx/leap.wav"
+@SAMPLE 3, "sfx/place.wav"
+@SAMPLE 4, "sfx/click.wav"
+@SAMPLE 5, "sfx/drum.wav"
+@SAMPLE 6, "sfx/reveal.wav"
+@SAMPLE 7, "sfx/beaten.wav"
+@SAMPLE 8, "sfx/trap.wav"
+@SAMPLE 9, "sfx/peek.wav"
+@SAMPLE 10, "sfx/fox.wav"
+@SAMPLE 11, "sfx/win.wav"
+@SAMPLE 12, "sfx/draw.wav"
+
+; ---------------------------------------------------------------- settings
+Const #BOARDX = 22
+Const #BOARDY = 92
+Const #SQW = 80
+Const #SQH = 68
+Const #CELLH = 100          ; height of a small figure's picture
+Const #BIGW = 180           ; size of a large figure's picture
+Const #BIGH = 220
+Const #FRAMEMS = 40         ; 25 frames per second
+Const #MAXPARTS = 110
+Const #TROUPE = 24          ; figures per house
+Const #SLOTS = 27           ; places in the three home rows
+Const #QUIETLIMIT = 100     ; turns without a duel until the ball ends
+
+; masks; the number is also the strength in a duel
+Const #FOX = 1
+Const #HARE = 2
+Const #OWL = 3
+Const #RAM = 4
+Const #WOLF = 5
+Const #STAG = 6
+Const #BEAR = 7
+Const #LION = 8
+Const #TRAPDOOR = 9
+Const #MUSICBOX = 10
+
+; what stands on a square, apart from figure numbers
+Const #NOBODY = -1
+Const #FOUNTAIN = -2
+
+; how a duel ends for the challenger
+Const #LOSES = 0
+Const #BOTHGO = 1
+Const #WINS = 2
+
+; what the game is doing
+Const #STPLAY = 0
+Const #STSETUP = 1
+Const #STARRANGE = 2
+Const #STPASS = 3
+Const #STCHOICE = 4
+Const #STPEEK = 5
+Const #STHELP = 6
+Const #STOVER = 7
+
+; who sees the figures: 0 or 1 is a house, the others are
+Const #SEENONE = 2
+Const #SEEALL = 3
+
+; particles, as rows of fx.png
+Const #FXSAFFRON = 0
+Const #FXJUNIPER = 1
+Const #FXSTAR = 2
+Const #FXPUFF = 3
+Const #FXNOTE = 4
+
+; pictures in marks.png
+Const #MKCHOSEN = 0
+Const #MKGO = 1
+Const #MKDUEL = 2
+Const #MKLAST = 3
+Const #MKHINT = 4
+Const #MKPEEK = 5
+
+Const #SNSTEP = 1
+Const #SNLEAP = 2
+Const #SNPLACE = 3
+Const #SNCLICK = 4
+Const #SNDRUM = 5
+Const #SNREVEAL = 6
+Const #SNBEATEN = 7
+Const #SNTRAP = 8
+Const #SNPEEK = 9
+Const #SNFOX = 10
+Const #SNWIN = 11
+Const #SNDRAW = 12
+
+Const #COLGOLD = $F0CF86
+Const #COLTEXT = $F6EEE2
+Const #COLSOFT = $B9A3BE
+Const #COLSAFFRON = $FFB648
+Const #COLJUNIPER = $6FD9B4
+Const #COLBUTTON = $4A2B52
+Const #COLACTIVE = $A8433F
+Const #COLDIALOG = $2C1833
+Const #COLLINE = $C99A4B
+
+; button numbers
+Const #BTNEW = 1
+Const #BTHINT = 2
+Const #BTHELP = 3
+Const #BTSOUND = 4
+Const #BTDUELS = 5
+Const #BTCLOSE = 6
+Const #BTSTART = 7
+Const #BTSHUFFLE = 8
+Const #BTREADY = 9
+Const #BTDUEL = 10
+Const #BTPEEK = 11
+Const #BTSEEN = 12
+Const #BTMODE = 20          ; plus 0 to 2
+Const #BTSIDE = 30          ; plus 0 to 1
+Const #BTLEVEL = 40         ; plus 0 to 2
+
+housenames = {"Saffron", "Juniper"}
+housecolors = {#COLSAFFRON, #COLJUNIPER}
+masknames = {"Stranger", "Fox", "Hare", "Owl", "Ram", "Wolf", "Stag", "Bear", "Lion", "Trapdoor", "Music box"}
+maskcount = {0, 2, 5, 2, 3, 3, 2, 1, 1, 4, 1}
+maskhelp = {"", "Outwits the Lion and the Bear", "Leaps over one neighbor; shuts trapdoors", "Can peek behind a neighbor's mask", "", "", "", "", "The strongest, but beware of the Fox", "Never moves; takes one visitor with it", "Never moves; lose it and you lose the game"}
+levelnames = {"Easy", "Medium", "Hard"}
+duelnames = {"Off", "Quick", "Full"}
+
+; saved between sessions; LoadPrefs() overwrites these defaults
+prefs = {mode = 0, human = 0, level = 1, duels = 2, sound = True, layout = ""}
+
+; ================================================================ rules
+;
+; Squares are numbered column + row * 9; row 0 is Saffron's back row and
+; row 8 is Juniper's.  Figures 0 to 23 are Saffron's, 24 to 47 Juniper's.
+
+occ = {}                    ; figure on each square, or #NOBODY / #FOUNTAIN
+pos = {}                    ; square of each figure, -1 when it has left
+kind = {}
+shown = {}                  ; unmasked for everybody
+peeked = {}                 ; seen by the rival house only
+moved = {}
+side = 0
+quiet = 0                   ; turns since the last duel
+winner = -1                 ; house that won, 2 for a draw, -1 while undecided
+turns = 0
+
+spot = {}                   ; is the square lit by a spotlight?
+near = {}                   ; neighbors: square * 4 + direction, -1 at the wall
+
+Function p_InitRules()
+	For Local sq = 0 To 80
+		Local c = sq % 9
+		Local r = Int(sq / 9)
+		spot[sq] = False
+		near[sq * 4] = -1
+		near[sq * 4 + 1] = -1
+		near[sq * 4 + 2] = -1
+		near[sq * 4 + 3] = -1
+		If r < 8 Then near[sq * 4] = sq + 9
+		If c < 8 Then near[sq * 4 + 1] = sq + 1
+		If r > 0 Then near[sq * 4 + 2] = sq - 9
+		If c > 0 Then near[sq * 4 + 3] = sq - 1
+	Next
+	; the search swaps entries of its move stack before they are all used
+	For Local i = 0 To 999
+		mf[i] = 0
+		mt[i] = 0
+	Next
+	spot[36] = True
+	spot[40] = True
+	spot[44] = True
+	p_ClearFloor()
+EndFunction
+
+Function p_ClearFloor()
+	For Local sq = 0 To 80
+		occ[sq] = #NOBODY
+	Next
+	occ[38] = #FOUNTAIN
+	occ[42] = #FOUNTAIN
+	For Local house = 0 To 1
+		Local id = house * #TROUPE
+		For Local k = #FOX To #MUSICBOX
+			For Local i = 1 To maskcount[k]
+				kind[id] = k
+				pos[id] = -1
+				shown[id] = False
+				peeked[id] = False
+				moved[id] = False
+				id = id + 1
+			Next
+		Next
+	Next
+	side = 0
+	quiet = 0
+	winner = -1
+	turns = 0
+EndFunction
+
+Function p_HouseOf(id)
+	If id < #TROUPE Then Return(0)
+	Return(1)
+EndFunction
+
+; The result of a duel for the challenger.  A figure in a spotlight
+; counts one stronger, but that never matters to a Fox who meets a Lion
+; or a Bear.
+Function p_Outcome(ka, kd, lita, litd)
+	If kd = #MUSICBOX Then Return(#WINS)
+	If kd = #TRAPDOOR
+		If ka = #HARE Then Return(#WINS)
+		Return(#BOTHGO)
+	EndIf
+	If (ka = #FOX) And (kd >= #BEAR) Then Return(#WINS)
+	If (kd = #FOX) And (ka >= #BEAR) Then Return(#LOSES)
+	Local diff = ka + lita - kd - litd
+	If diff > 0 Then Return(#WINS)
+	If diff < 0 Then Return(#LOSES)
+	Return(#BOTHGO)
+EndFunction
+
+; Does a house know what is behind a mask?
+Function p_Knows(house, id)
+	If (shown[id] = True) Or (peeked[id] = True) Then Return(True)
+	If p_HouseOf(id) = house Then Return(True)
+	Return(False)
+EndFunction
+
+; Square of a place in the home rows, counted from the house's back row
+Function p_SlotSquare(house, slot)
+	If house = 0 Then Return(slot)
+	Return(80 - slot)
+EndFunction
+
+; Home rows as text: one letter per place, "-" for an empty one
+Function p_LayoutText(house)
+	Local res = ""
+	For Local slot = 0 To #SLOTS - 1
+		Local id = occ[p_SlotSquare(house, slot)]
+		If id = #NOBODY
+			res = res .. "-"
+		Else
+			res = res .. MidStr("-ABCDEFGHIJ", kind[id], 1)
+		EndIf
+	Next
+	Return(res)
+EndFunction
+
+; Put a house in its home rows.  "plan" holds a mask for each place, 0 for
+; an empty one, and must use every figure of the troupe exactly once.
+Function p_PlaceTroupe(house, plan)
+	Local nextid = {}
+	Local id = house * #TROUPE
+	For Local k = 1 To 10
+		nextid[k] = id
+		id = id + maskcount[k]
+	Next
+	For Local slot = 0 To #SLOTS - 1
+		Local sq = p_SlotSquare(house, slot)
+		Local k = plan[slot]
+		occ[sq] = #NOBODY
+		If k > 0
+			occ[sq] = nextid[k]
+			pos[nextid[k]] = sq
+			nextid[k] = nextid[k] + 1
+		EndIf
+	Next
+EndFunction
+
+; Use a saved arrangement; returns False when the text is not a valid one
+Function p_PlaceFromText(house, txt)
+	Local plan = {}
+	Local used = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	If StrLen(txt) <> #SLOTS Then Return(False)
+	For Local slot = 0 To #SLOTS - 1
+		Local letter = MidStr(txt, slot, 1)
+		plan[slot] = -1
+		For Local k = 0 To 10
+			If MidStr("-ABCDEFGHIJ", k, 1) = letter Then plan[slot] = k
+		Next
+		If plan[slot] < 0 Then Return(False)
+		used[plan[slot]] = used[plan[slot]] + 1
+	Next
+	For Local k = 1 To 10
+		If used[k] <> maskcount[k] Then Return(False)
+	Next
+	p_PlaceTroupe(house, plan)
+	Return(True)
+EndFunction
+
+; A random arrangement that makes some sense: the music box at the back
+; with trapdoors beside it, light figures in front, a few gaps to move in
+Function p_PlaceRandom(house)
+	Local plan = {}
+	For Local slot = 0 To #SLOTS - 1
+		plan[slot] = -1
+	Next
+	Local boxat = Rnd(9)
+	If Rnd(6) = 0 Then boxat = 9 + Rnd(9)
+	plan[boxat] = #MUSICBOX
+	Local traps = 0
+	If (boxat + 9 < #SLOTS) And (Rnd(4) > 0)
+		plan[boxat + 9] = #TRAPDOOR
+		traps = traps + 1
+	EndIf
+	If (boxat % 9 > 0) And (Rnd(3) > 0)
+		plan[boxat - 1] = #TRAPDOOR
+		traps = traps + 1
+	EndIf
+	If (boxat % 9 < 8) And (Rnd(3) > 0)
+		plan[boxat + 1] = #TRAPDOOR
+		traps = traps + 1
+	EndIf
+	While traps < 4
+		Local slot = Rnd(#SLOTS)
+		If (plan[slot] = -1) And ((slot < 18) Or (Rnd(4) = 0))
+			plan[slot] = #TRAPDOOR
+			traps = traps + 1
+		EndIf
+	Wend
+	; how far forward each mask likes to stand
+	Local wish = {13, 4, 14, 9, 17, 15, 11, 9, 5}
+	Local list = {}
+	Local num = 0
+	For Local k = 0 To #LION
+		Local many = maskcount[k]
+		If k = 0 Then many = 3
+		For Local i = 1 To many
+			list[num] = {mask = k, key = wish[k] + Rnd(12)}
+			num = num + 1
+		Next
+	Next
+	; insertion sort, front rows first
+	For Local i = 1 To num - 1
+		Local item = list[i]
+		Local j = i - 1
+		While j >= 0
+			If list[j].key >= item.key Then Break
+			list[j + 1] = list[j]
+			j = j - 1
+		Wend
+		list[j + 1] = item
+	Next
+	; deal row by row, each row in random order
+	Local at = 0
+	For Local r = 2 To 0 Step -1
+		Local free = {}
+		Local many = 0
+		For Local c = 0 To 8
+			If plan[r * 9 + c] = -1
+				free[many] = r * 9 + c
+				many = many + 1
+			EndIf
+		Next
+		While many > 0
+			Local i = Rnd(many)
+			plan[free[i]] = list[at].mask
+			at = at + 1
+			many = many - 1
+			free[i] = free[many]
+		Wend
+	Next
+	p_PlaceTroupe(house, plan)
+EndFunction
+
+; Legal moves of the house to play: lf, lt and lpeek (True for an Owl that
+; only looks)
+lf = {}
+lt = {}
+lpeek = {}
+lnum = 0
+
+Function p_AddLegal(f, t, look)
+	lf[lnum] = f
+	lt[lnum] = t
+	lpeek[lnum] = look
+	lnum = lnum + 1
+EndFunction
+
+Function p_ListLegal()
+	lnum = 0
+	Local first = side * #TROUPE
+	For Local id = first To first + #TROUPE - 1
+		Local f = pos[id]
+		If (f >= 0) And (kind[id] <= #LION)
+			For Local d = 0 To 3
+				Local t = near[f * 4 + d]
+				If t >= 0
+					Local who = occ[t]
+					If who = #NOBODY
+						p_AddLegal(f, t, False)
+					Else
+						If who >= 0
+							If p_HouseOf(who) <> side
+								p_AddLegal(f, t, False)
+								If (kind[id] = #OWL) And (p_Knows(side, who) = False) Then p_AddLegal(f, t, True)
+							EndIf
+						EndIf
+						If kind[id] = #HARE
+							Local over = near[t * 4 + d]
+							If over >= 0
+								Local there = occ[over]
+								If there = #NOBODY
+									p_AddLegal(f, over, False)
+								ElseIf there >= 0
+									If p_HouseOf(there) <> side Then p_AddLegal(f, over, False)
+								EndIf
+							EndIf
+						EndIf
+					EndIf
+				EndIf
+			Next
+		EndIf
+	Next
+EndFunction
+
+; Is somebody left who can walk?
+Function p_HasDancers(house)
+	For Local id = house * #TROUPE To house * #TROUPE + #TROUPE - 1
+		If (pos[id] >= 0) And (kind[id] <= #LION) Then Return(True)
+	Next
+	Return(False)
+EndFunction
+
+Function p_Leave(id)
+	If occ[pos[id]] = id Then occ[pos[id]] = #NOBODY
+	pos[id] = -1
+	shown[id] = True
+EndFunction
+
+; ================================================================ computer player
+;
+; The computer never looks behind a mask it should not know.  It imagines
+; many ways the unknown masks could be dealt, tries its moves in each of
+; them, and plays the move that does best on average.
+
+wocc = {}                   ; floor, figures and masks of the imagined game
+wpos = {}
+wkind = {}
+wscore = 0                  ; worth of the position, good for Saffron
+worth = {0, 105, 48, 85, 90, 130, 200, 300, 400, 55, 9000}
+stepworth = {0, 0, 3, 2, 3, 3, 2, 2, 1, 0, 0}
+mf = {}                     ; move stack of the search
+mt = {}
+trail = {}                  ; recent moves, to avoid walking in circles
+trailnum = 0
+
+nodes = 0
+nexttick = 0
+thinkstart = 0
+thinktime = 0
+stopnow = False
+cancelled = False
+
+; Deal the masks that "me" cannot see to the figures that may wear them
+Function p_Imagine(me)
+	Local foe = 1 - me
+	For Local sq = 0 To 80
+		wocc[sq] = occ[sq]
+	Next
+	Local pool = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	Local open = {}
+	Local num = 0
+	For Local id = 0 To #TROUPE * 2 - 1
+		wpos[id] = pos[id]
+		wkind[id] = kind[id]
+		If (p_HouseOf(id) = foe) And (p_Knows(me, id) = False)
+			wkind[id] = 0
+			pool[kind[id]] = pool[kind[id]] + 1
+			open[num] = id
+			num = num + 1
+		EndIf
+	Next
+	; first those that never move, likely near the back wall
+	Local boxat = -1
+	For Local k = #MUSICBOX To #TRAPDOOR Step -1
+		For Local n = 1 To pool[k]
+			Local total = 0
+			Local weights = {}
+			For Local i = 0 To num - 1
+				Local id = open[i]
+				weights[i] = 0
+				If (wkind[id] = 0) And (moved[id] = False)
+					Local r = Int(pos[id] / 9)
+					If foe = 1 Then r = 8 - r
+					weights[i] = 6 - r * 2
+					If (k = #MUSICBOX) And (r = 0) Then weights[i] = 14
+					If (k = #TRAPDOOR) And (boxat >= 0)
+						If p_Distance(pos[id], boxat) = 1 Then weights[i] = weights[i] * 3
+					EndIf
+				EndIf
+				total = total + weights[i]
+			Next
+			If total > 0
+				Local pick = Rnd(total)
+				For Local i = 0 To num - 1
+					If pick >= 0
+						pick = pick - weights[i]
+						If pick < 0
+							wkind[open[i]] = k
+							If k = #MUSICBOX Then boxat = pos[open[i]]
+						EndIf
+					EndIf
+				Next
+			EndIf
+		Next
+	Next
+	; then the dancers, in random order
+	Local list = {}
+	Local many = 0
+	For Local k = #FOX To #LION
+		For Local n = 1 To pool[k]
+			list[many] = k
+			many = many + 1
+		Next
+	Next
+	For Local i = 0 To num - 1
+		If (wkind[open[i]] = 0) And (many > 0)
+			Local pick = Rnd(many)
+			wkind[open[i]] = list[pick]
+			many = many - 1
+			list[pick] = list[many]
+		EndIf
+	Next
+	wscore = 0
+	For Local id = 0 To #TROUPE * 2 - 1
+		If wpos[id] >= 0
+			If id < #TROUPE
+				wscore = wscore + worth[wkind[id]] + stepworth[wkind[id]] * Int(wpos[id] / 9)
+			Else
+				wscore = wscore - worth[wkind[id]] - stepworth[wkind[id]] * (8 - Int(wpos[id] / 9))
+			EndIf
+		EndIf
+	Next
+EndFunction
+
+Function p_Distance(a, z)
+	Return(Abs(a % 9 - z % 9) + Abs(Int(a / 9) - Int(z / 9)))
+EndFunction
+
+; Generate moves of the imagined game, duels first; returns the new top of
+; the stack.  Without "all" only duels are made.
+Function p_Generate(sp, me, all)
+	Local base = sp
+	Local first = me * #TROUPE
+	Local foelow = #TROUPE - first
+	Local foehigh = foelow + #TROUPE - 1
+	For Local id = first To first + #TROUPE - 1
+		Local f = wpos[id]
+		If f >= 0
+			Local k = wkind[id]
+			If k <= #LION
+				For Local d = 0 To 3
+					Local t = near[f * 4 + d]
+					If t >= 0
+						Local who = wocc[t]
+						If who = #NOBODY
+							If all = True
+								mf[sp] = f
+								mt[sp] = t
+								sp = sp + 1
+							EndIf
+						Else
+							If (who >= foelow) And (who <= foehigh)
+								mf[sp] = mf[base]
+								mt[sp] = mt[base]
+								mf[base] = f
+								mt[base] = t
+								base = base + 1
+								sp = sp + 1
+							EndIf
+							If k = #HARE
+								t = near[t * 4 + d]
+								If t >= 0
+									who = wocc[t]
+									If who = #NOBODY
+										If all = True
+											mf[sp] = f
+											mt[sp] = t
+											sp = sp + 1
+										EndIf
+									ElseIf (who >= foelow) And (who <= foehigh)
+										mf[sp] = mf[base]
+										mt[sp] = mt[base]
+										mf[base] = f
+										mt[base] = t
+										base = base + 1
+										sp = sp + 1
+									EndIf
+								EndIf
+							EndIf
+						EndIf
+					EndIf
+				Next
+			EndIf
+		EndIf
+	Next
+	Return(sp)
+EndFunction
+
+; What it costs a house when one of its masks comes off
+Function p_Secret(id)
+	If (shown[id] = True) Or (peeked[id] = True) Then Return(0)
+	If wkind[id] >= #TRAPDOOR Then Return(6)
+	Return(6 + worth[wkind[id]] * 0.12)
+EndFunction
+
+; Move in the imagined game.  The caller keeps what p_Restore() needs.
+Function p_Try(me, f, t)
+	Local id = wocc[f]
+	Local foe = wocc[t]
+	Local k = wkind[id]
+	Local s = 1 - me * 2
+	wocc[f] = #NOBODY
+	If foe < 0
+		wocc[t] = id
+		wpos[id] = t
+		wscore = wscore + stepworth[k] * (Int(t / 9) - Int(f / 9))
+		Return(0)
+	EndIf
+	Local kd = wkind[foe]
+	Local res = p_Outcome(k, kd, spot[f], spot[t])
+	wscore = wscore + s * (p_Secret(foe) - p_Secret(id))
+	If res = #LOSES
+		wpos[id] = -1
+		wscore = wscore - s * worth[k]
+	Else
+		wpos[foe] = -1
+		wscore = wscore + s * worth[kd]
+		If res = #WINS
+			wocc[t] = id
+			wpos[id] = t
+		Else
+			wocc[t] = #NOBODY
+			wpos[id] = -1
+			wscore = wscore - s * worth[k]
+		EndIf
+	EndIf
+	Return(0)
+EndFunction
+
+Function p_Restore(id, foe, f, t, oldscore)
+	wocc[f] = id
+	wpos[id] = f
+	wocc[t] = foe
+	If foe >= 0 Then wpos[foe] = t
+	wscore = oldscore
+EndFunction
+
+; Follow duels to their end, so that the search does not stop halfway
+Function p_Settle(alpha, beta, me, sp, depth)
+	nodes = nodes + 1
+	Local best = wscore
+	If me = 1 Then best = -wscore
+	If (best >= beta) Or (depth = 0) Then Return(best)
+	If best > alpha Then alpha = best
+	Local top = p_Generate(sp, me, False)
+	For Local i = sp To top - 1
+		Local f = mf[i]
+		Local t = mt[i]
+		Local id = wocc[f]
+		Local foe = wocc[t]
+		If wkind[foe] = #MUSICBOX Then Return(9000 + depth)
+		Local old = wscore
+		p_Try(me, f, t)
+		Local v = -p_Settle(-beta, -alpha, 1 - me, top, depth - 1)
+		p_Restore(id, foe, f, t, old)
+		If v > best Then best = v
+		If v > alpha Then alpha = v
+		If alpha >= beta Then Return(best)
+	Next
+	Return(best)
+EndFunction
+
+Function p_Search(depth, alpha, beta, me, sp)
+	If depth <= 0 Then Return(p_Settle(alpha, beta, me, sp, 2))
+	nodes = nodes + 1
+	If nodes >= nexttick Then p_ThinkTick()
+	If stopnow = True Then Return(0)
+	Local top = p_Generate(sp, me, True)
+	If top = sp Then Return(-5000 - depth)
+	Local best = -99999
+	For Local i = sp To top - 1
+		Local f = mf[i]
+		Local t = mt[i]
+		Local id = wocc[f]
+		Local foe = wocc[t]
+		If foe >= 0
+			If wkind[foe] = #MUSICBOX Then Return(9000 + depth)
+		EndIf
+		Local old = wscore
+		p_Try(me, f, t)
+		Local v = -p_Search(depth - 1, -beta, -alpha, 1 - me, top)
+		p_Restore(id, foe, f, t, old)
+		If stopnow = True Then Return(0)
+		If v > best Then best = v
+		If v > alpha Then alpha = v
+		If alpha >= beta Then Return(best)
+	Next
+	Return(best)
+EndFunction
+
+; How much a figure likes a square: close to rivals it can beat and to the
+; music box, away from those who beat it
+Function p_Charm(me, id, sq)
+	Local k = wkind[id]
+	Local res = 0
+	Local first = #TROUPE - me * #TROUPE
+	For Local j = first To first + #TROUPE - 1
+		Local at = wpos[j]
+		If at >= 0
+			Local kj = wkind[j]
+			Local dist = p_Distance(sq, at)
+			If kj = #MUSICBOX
+				res = res + 90 / (dist + 1)
+			ElseIf dist < 9
+				Local sure = 0.25
+				If (shown[j] = True) Or (peeked[j] = True) Then sure = 1
+				Local out = p_Outcome(k, kj, 0, spot[at])
+				If out = #WINS
+					res = res + sure * worth[kj] * 0.3 / (dist + 1)
+				ElseIf (out = #LOSES) And (dist < 4)
+					res = res - sure * worth[k] * 0.3 / (dist + 1)
+				EndIf
+			EndIf
+		EndIf
+	Next
+	Return(res)
+EndFunction
+
+; Choose a legal move for the house to play; -1 when stopped by the player
+Function p_Think(level)
+	Local depth = 1
+	Local worlds = 10
+	thinktime = 500
+	; many deals help more than looking further ahead in a few of them
+	If level = 1
+		depth = 2
+		worlds = 6
+		thinktime = 1500
+	ElseIf level = 2
+		depth = 2
+		worlds = 80
+		thinktime = 3500
+	EndIf
+	thinkstart = GetTimer(1)
+	stopnow = False
+	cancelled = False
+	nodes = 0
+	nexttick = 40
+	p_ListLegal()
+	If lnum = 0 Then Return(-1)
+	Local sums = {}
+	Local extra = {}
+	Local once = {}
+	For Local i = 0 To lnum - 1
+		sums[i] = 0
+		extra[i] = 0
+		once[i] = 0
+	Next
+	Local full = 0
+	Local me = side
+	For Local w = 1 To worlds
+		If stopnow = False
+			p_Imagine(me)
+			For Local i = 0 To lnum - 1
+				If stopnow = False
+					Local f = lf[i]
+					Local t = lt[i]
+					Local id = wocc[f]
+					Local foe = wocc[t]
+					Local old = wscore
+					Local v = 0
+					If lpeek[i] = True
+						v = -p_Search(depth - 1, -99999, 99999, 1 - me, 0)
+						v = v + 38 + p_Secret(foe) * 0.6 - p_Secret(id)
+					ElseIf foe < 0
+						v = p_Charm(me, id, t) - p_Charm(me, id, f)
+						p_Try(me, f, t)
+						v = v - p_Search(depth - 1, -99999, 99999, 1 - me, 0)
+						p_Restore(id, foe, f, t, old)
+					ElseIf wkind[foe] = #MUSICBOX
+						v = 9500
+					Else
+						p_Try(me, f, t)
+						v = -p_Search(depth - 1, -99999, 99999, 1 - me, 0)
+						p_Restore(id, foe, f, t, old)
+					EndIf
+					once[i] = v
+				EndIf
+			Next
+			; a world that was cut short does not count
+			If stopnow = False
+				full = full + 1
+				For Local i = 0 To lnum - 1
+					; one lucky or terrible deal should not decide everything
+					sums[i] = sums[i] + Max(-900, Min(900, once[i] - once[0]))
+				Next
+			EndIf
+		EndIf
+	Next
+	If cancelled = True Then Return(-1)
+
+	For Local i = 0 To lnum - 1
+		Local id = occ[lf[i]]
+		Local foe = occ[lt[i]]
+		If foe >= 0
+			; the longer the floor stays quiet, the bolder the dancers
+			If p_Knows(me, foe) = False Then extra[i] = Min(90, quiet * 1.5)
+		Else
+			; no walking in circles
+			For Local j = Max(0, trailnum - 12) To trailnum - 1
+				If (trail[j].id = id) And (trail[j].from = lt[i]) Then extra[i] = extra[i] - 14
+			Next
+			If p_Distance(lf[i], lt[i]) = 2
+				; a leap gives the Hare away
+				If shown[id] = False Then extra[i] = extra[i] - 10
+			EndIf
+		EndIf
+		extra[i] = extra[i] + Rnd(300) / 100
+		If level = 0 Then extra[i] = extra[i] + Rnd(45)
+	Next
+	Local best = -1
+	Local top = -999999
+	For Local i = 0 To lnum - 1
+		Local v = sums[i] / Max(1, full) + extra[i]
+		If v > top
+			top = v
+			best = i
+		EndIf
+	Next
+	Return(best)
+EndFunction
+
+; ================================================================ screen state
+
+gstate = #STSETUP
+playing = False             ; a game is on the floor
+thinking = False
+arranging = 0               ; house that is lining up
+viewer = #SEENONE           ; whose masks are visible
+turned = 0                  ; house at the bottom of the screen
+selected = -1
+cursor = -1                 ; keyboard cursor square, -1 when hidden
+hintf = -1
+hintt = -1
+lastf = -1
+lastt = -1
+choicef = -1
+choicet = -1
+peekid = -1
+ending = ""
+message = ""
+
+buttons = {}
+btcount = 0
+tick = 0
+lastframe = 0
+
+; input collected by the event handlers
+clicked = False
+clickx = 0
+clicky = 0
+keyhit = ""
+
+; scenes
+actor = {id = -1, x = 0, y = 0, lift = 0}
+parts = {}
+pcount = 0
+skip = False
+incine = False
+duel = {on = False}
+flying = {}                 ; masks thrown off in a duel
+flycount = 0
+
+Function p_Play(id)
+	If prefs.sound = True Then PlaySample(id)
+EndFunction
+
+Function p_Text(x, y, txt, fontid, col)
+	UseFont(fontid)
+	SetFontStyle(#ANTIALIAS)
+	SetFontColor(col)
+	TextOut(Int(x), Int(y), txt)
+EndFunction
+
+Function p_TextBox(x, y, w, h, txt, fontid, col)
+	UseFont(fontid)
+	SetFontStyle(#ANTIALIAS)
+	SetFontColor(col)
+	TextOut(Int(x + (w - TextWidth(txt)) / 2), Int(y + (h - TextHeight(txt)) / 2), txt)
+EndFunction
+
+Function p_Button(id, x, y, w, h, txt, active)
+	Local col = #COLBUTTON
+	If active = True Then col = #COLACTIVE
+	Box(x, y, w, h, #COLLINE)
+	Box(x + 1, y + 1, w - 2, h - 2, col)
+	p_TextBox(x, y, w, h, txt, 2, #COLTEXT)
+	buttons[btcount] = {id = id, x = x, y = y, w = w, h = h}
+	btcount = btcount + 1
+EndFunction
+
+Function p_ButtonAt(x, y)
+	For Local i = 0 To btcount - 1
+		Local bt = buttons[i]
+		If (x >= bt.x) And (y >= bt.y) And (x < bt.x + bt.w) And (y < bt.y + bt.h) Then Return(bt.id)
+	Next
+	Return(0)
+EndFunction
+
+; Left and top edge of a square; the floor turns for Juniper
+Function p_SquareX(sq)
+	Local c = sq % 9
+	If turned = 1 Then c = 8 - c
+	Return(#BOARDX + c * #SQW)
+EndFunction
+
+Function p_SquareY(sq)
+	Local r = 8 - Int(sq / 9)
+	If turned = 1 Then r = 8 - r
+	Return(#BOARDY + r * #SQH)
+EndFunction
+
+Function p_SquareAt(x, y)
+	If (x < #BOARDX) Or (y < #BOARDY) Then Return(-1)
+	Local c = Int((x - #BOARDX) / #SQW)
+	Local r = Int((y - #BOARDY) / #SQH)
+	If (c > 8) Or (r > 8) Then Return(-1)
+	Local sq = c + (8 - r) * 9
+	If turned = 1 Then sq = 80 - sq
+	Return(sq)
+EndFunction
+
+Function p_Visible(id)
+	If viewer = #SEEALL Then Return(True)
+	If viewer = #SEENONE Then Return(shown[id])
+	Return(p_Knows(viewer, id))
+EndFunction
+
+; Draw a small figure; x and y are the top left corner of its square
+Function p_Figure(id, x, y, frame)
+	Local col = 0
+	If p_Visible(id) = True Then col = kind[id]
+	DisplayBrushPart(10 + p_HouseOf(id), col * #SQW, frame * #CELLH, Int(x), Int(y) + #SQH - #CELLH, #SQW, #CELLH)
+EndFunction
+
+Function p_Mark(num, sq)
+	If sq >= 0 Then DisplayBrushPart(2, num * #SQW, 0, p_SquareX(sq), p_SquareY(sq), #SQW, #SQH)
+EndFunction
+
+; Is it a human's turn?
+Function p_HumanTurn()
+	If (playing = False) Or (winner <> -1) Then Return(False)
+	If prefs.mode = 1 Then Return(True)
+	If (prefs.mode = 0) And (side = prefs.human) Then Return(True)
+	Return(False)
+EndFunction
+
+Function p_InHome(house, sq)
+	If sq < 0 Then Return(False)
+	If (house = 0) And (sq < #SLOTS) Then Return(True)
+	If (house = 1) And (sq > 80 - #SLOTS) Then Return(True)
+	Return(False)
+EndFunction
+
+; ================================================================ drawing
+
+Function p_DrawFloor()
+	If gstate = #STARRANGE
+		For Local slot = 0 To #SLOTS - 1
+			p_Mark(#MKLAST, p_SlotSquare(arranging, slot))
+		Next
+		p_Mark(#MKCHOSEN, selected)
+		p_Mark(#MKCHOSEN, cursor)
+	EndIf
+	If playing = False Then Return
+	p_Mark(#MKLAST, lastf)
+	p_Mark(#MKLAST, lastt)
+	If (gstate <> #STPLAY) Or (incine = True) Then Return
+	p_Mark(#MKHINT, hintf)
+	p_Mark(#MKHINT, hintt)
+	p_Mark(#MKCHOSEN, selected)
+	If selected >= 0
+		For Local i = 0 To lnum - 1
+			If (lf[i] = selected) And (occ[lt[i]] = #NOBODY) Then p_Mark(#MKGO, lt[i])
+		Next
+	EndIf
+	p_Mark(#MKCHOSEN, cursor)
+EndFunction
+
+; Rings and eyes go over the figures, or they would hide behind them
+Function p_DrawTargets()
+	If (gstate <> #STPLAY) Or (incine = True) Or (selected < 0) Then Return
+	For Local i = 0 To lnum - 1
+		If lf[i] = selected
+			If lpeek[i] = True
+				p_Mark(#MKPEEK, lt[i])
+			ElseIf occ[lt[i]] >= 0
+				p_Mark(#MKDUEL, lt[i])
+			EndIf
+		EndIf
+	Next
+EndFunction
+
+; Back to front, so that nearer figures overlap the ones behind them
+Function p_DrawFigures()
+	For Local row = 0 To 8
+		For Local c = 0 To 8
+			Local sq = (8 - row) * 9 + c
+			If turned = 1 Then sq = 80 - sq
+			Local id = occ[sq]
+			If id >= 0
+				If id <> actor.id
+					Local x = #BOARDX + c * #SQW
+					Local y = #BOARDY + row * #SQH
+					Local frame = Int(tick / 8 + sq * 1.7) % 4
+					If (sq = selected) And (incine = False) Then y = y - Abs(Sin(tick / 4)) * 9
+					If winner = p_HouseOf(id) Then y = y - Abs(Sin(tick / 4 + sq)) * 12
+					p_Figure(id, x, y, frame)
+					; an eye marks your own figures that the rival has seen
+					If (viewer < #SEENONE) And (winner = -1)
+						If p_HouseOf(id) = viewer
+							If (shown[id] = True) Or (peeked[id] = True) Then DisplayBrushPart(4, 11 * 30, 0, x + 50, Int(y) - 26, 30, 30)
+						EndIf
+					EndIf
+				EndIf
+			EndIf
+		Next
+		If actor.id >= 0
+			If Max(0, Min(8, Int((actor.y - #BOARDY + 34) / #SQH))) = row
+				p_Figure(actor.id, actor.x, actor.y - actor.lift, Int(tick / 3) % 4)
+			EndIf
+		EndIf
+	Next
+EndFunction
+
+Function p_DrawEffects()
+	For Local i = 0 To pcount - 1
+		Local p = parts[i]
+		Local frame = Int((p.age + p.spin) / 3) % 4
+		If p.kind = #FXPUFF Then frame = Min(3, Int(p.age * 4 / p.life))
+		DisplayBrushPart(3, frame * 32, p.kind * 32, Int(p.x) - 16, Int(p.y) - 16, 32, 32)
+	Next
+EndFunction
+
+Function p_PlayerName(house)
+	If prefs.mode = 1 Then Return("Player " .. (house + 1))
+	If (prefs.mode = 0) And (house = prefs.human) Then Return("You")
+	Return("Computer (" .. levelnames[prefs.level] .. ")")
+EndFunction
+
+Function p_DrawPanel()
+	btcount = 0
+	p_TextBox(762, 18, 250, 40, "HollyRuse", 4, #COLGOLD)
+	If gstate = #STARRANGE
+		p_TextBox(762, 58, 250, 22, "House " .. housenames[arranging] .. " lines up", 2, housecolors[arranging])
+	ElseIf playing = True
+		Local s = housenames[side] .. " to move"
+		Local col = housecolors[side]
+		If thinking = True Then s = housenames[side] .. " is thinking" .. LeftStr("...", Int(tick / 8) % 4)
+		If winner <> -1
+			s = ending
+			col = #COLGOLD
+		EndIf
+		p_TextBox(762, 58, 250, 22, s, 2, col)
+	EndIf
+
+	; who is still on the floor; every duel is public, so this gives
+	; nothing away
+	p_TextBox(898, 90, 44, 20, "Saff.", 1, #COLSAFFRON)
+	p_TextBox(950, 90, 44, 20, "Juni.", 1, #COLJUNIPER)
+	For Local k = #LION To #FOX Step -1
+		p_DrawTally(k, 112 + (#LION - k) * 30)
+	Next
+	p_DrawTally(#TRAPDOOR, 112 + 8 * 30)
+	p_DrawTally(#MUSICBOX, 112 + 9 * 30)
+
+	If gstate = #STARRANGE
+		p_Button(#BTSHUFFLE, 774, 436, 226, 36, "Shuffle", False)
+		p_Button(#BTREADY, 774, 480, 226, 44, "Ready", True)
+		p_Button(#BTHELP, 774, 532, 110, 36, "Help", False)
+		p_Button(#BTNEW, 890, 532, 110, 36, "Back", False)
+	ElseIf (gstate = #STPLAY) Or (gstate = #STOVER)
+		p_Button(#BTNEW, 774, 436, 110, 36, "New game", False)
+		p_Button(#BTHINT, 890, 436, 110, 36, "Hint", False)
+		p_Button(#BTHELP, 774, 480, 110, 36, "Help", False)
+		If prefs.sound = True
+			p_Button(#BTSOUND, 890, 480, 110, 36, "Sound: On", False)
+		Else
+			p_Button(#BTSOUND, 890, 480, 110, 36, "Sound: Off", False)
+		EndIf
+		p_Button(#BTDUELS, 774, 524, 226, 36, "Duels: " .. duelnames[prefs.duels], False)
+	EndIf
+
+	If (playing = True) Or (gstate = #STARRANGE)
+		For Local house = 0 To 1
+			Local y = 604 + house * 60
+			DisplayBrushPart(4, 0, house * 30, 780, y + 3, 30, 30)
+			p_Text(820, y, "House " .. housenames[house], 2, housecolors[house])
+			p_Text(820, y + 20, p_PlayerName(house), 1, #COLTEXT)
+		Next
+	EndIf
+	p_TextBox(22, 718, 720, 40, message, 3, #COLTEXT)
+EndFunction
+
+Function p_DrawTally(k, y)
+	DisplayBrushPart(4, k * 30, 60, 778, y, 30, 30)
+	Local s = masknames[k]
+	If k <= #LION Then s = k .. "  " .. s
+	p_Text(816, y + 6, s, 1, #COLTEXT)
+	For Local house = 0 To 1
+		Local num = 0
+		Local first = house * #TROUPE
+		For Local id = first To first + #TROUPE - 1
+			If kind[id] = k
+				If (pos[id] >= 0) Or ((playing = False) And (winner = -1)) Then num = num + 1
+			EndIf
+		Next
+		Local col = housecolors[house]
+		If num = 0 Then col = #COLSOFT
+		p_TextBox(898 + house * 52, y, 44, 30, num .. "", 2, col)
+	Next
+EndFunction
+
+Function p_Window(x, y, w, h, title)
+	btcount = 0
+	Box(x - 4, y - 4, w + 8, h + 8, #COLLINE)
+	Box(x, y, w, h, #COLDIALOG)
+	p_TextBox(x, y + 12, w, 36, title, 4, #COLGOLD)
+EndFunction
+
+Function p_DrawSetup()
+	p_Window(112, 170, 540, 440, "Tonight's ball")
+	p_Text(140, 236, "Who plays?", 2, #COLSOFT)
+	Local modes = {"Me against computer", "Two players", "Demo"}
+	Local widths = {210, 140, 114}
+	Local x = 140
+	For Local i = 0 To 2
+		Local on = False
+		If prefs.mode = i Then on = True
+		p_Button(#BTMODE + i, x, 260, widths[i], 38, modes[i], on)
+		x = x + widths[i] + 10
+	Next
+	If prefs.mode = 0
+		p_Text(140, 316, "Your house (Saffron moves first)", 2, #COLSOFT)
+		For Local i = 0 To 1
+			Local on = False
+			If prefs.human = i Then on = True
+			p_Button(#BTSIDE + i, 140 + i * 247, 340, 237, 54, "      " .. housenames[i], on)
+			DisplayBrushPart(4, 0, i * 30, 168 + i * 247, 352, 30, 30)
+		Next
+	ElseIf prefs.mode = 1
+		p_TextBox(140, 330, 484, 24, "Share the screen. The masks are hidden between", 2, #COLTEXT)
+		p_TextBox(140, 354, 484, 24, "turns, so that nobody has to look away for long.", 2, #COLTEXT)
+	Else
+		p_TextBox(140, 342, 484, 24, "The computer plays both houses, with all masks shown.", 2, #COLTEXT)
+	EndIf
+	If prefs.mode <> 1
+		p_Text(140, 412, "Computer strength", 2, #COLSOFT)
+		For Local i = 0 To 2
+			Local on = False
+			If prefs.level = i Then on = True
+			p_Button(#BTLEVEL + i, 140 + i * 164, 436, 156, 38, levelnames[i], on)
+		Next
+	EndIf
+	If playing = True
+		p_Button(#BTCLOSE, 140, 530, 140, 48, "Cancel", False)
+		p_Button(#BTSTART, 300, 530, 324, 48, "Open the doors", True)
+	Else
+		p_Button(#BTSTART, 220, 530, 324, 48, "Open the doors", True)
+	EndIf
+EndFunction
+
+Function p_DrawHelp()
+	p_Window(52, 100, 660, 600, "How to play")
+	p_Text(80, 158, "Find the rival music box, or leave the rivals nobody who can walk.", 2, #COLTEXT)
+	p_Text(80, 182, "Move one figure one square a turn, never diagonally. Step onto a rival to", 2, #COLTEXT)
+	p_Text(80, 206, "duel: both unmask, the higher number stays, and equal numbers both leave.", 2, #COLTEXT)
+	For Local k = #LION To #FOX Step -1
+		p_DrawHelpRow(k, 236 + (#LION - k) * 31)
+	Next
+	p_DrawHelpRow(#TRAPDOOR, 236 + 8 * 31)
+	p_DrawHelpRow(#MUSICBOX, 236 + 9 * 31)
+	p_Text(80, 556, "A spotlight makes whoever stands in it count one stronger. Nobody can", 2, #COLTEXT)
+	p_Text(80, 580, "enter a fountain. An eye marks your figures whose mask the rivals know.", 2, #COLTEXT)
+	p_Text(80, 604, "Keys: cursor keys and Return, Esc, N new game, H hint, D duels, S sound.", 2, #COLTEXT)
+	p_Button(#BTCLOSE, 292, 640, 180, 44, "Got it", True)
+EndFunction
+
+Function p_DrawHelpRow(k, y)
+	DisplayBrushPart(4, k * 30, 60, 84, y, 30, 30)
+	Local s = masknames[k]
+	If k <= #LION Then s = k .. "  " .. s
+	p_Text(126, y + 5, s, 2, #COLGOLD)
+	p_Text(258, y + 5, "x " .. maskcount[k], 2, #COLSOFT)
+	p_Text(306, y + 5, maskhelp[k], 2, #COLTEXT)
+EndFunction
+
+Function p_BigFigure(house, col, row, x, y)
+	DisplayBrushPart(12 + house, col * #BIGW, row * #BIGH, Int(x), Int(y), #BIGW, #BIGH)
+EndFunction
+
+Function p_DrawChoice()
+	p_Window(182, 280, 400, 200, "What will the Owl do?")
+	p_TextBox(182, 340, 400, 24, "Looking also shows the rivals that it is an Owl.", 2, #COLTEXT)
+	p_Button(#BTPEEK, 210, 396, 164, 50, "Peek", True)
+	p_Button(#BTDUEL, 390, 396, 164, 50, "Duel", False)
+EndFunction
+
+Function p_DrawPeek()
+	p_Window(232, 200, 300, 370, "Behind the mask")
+	p_BigFigure(p_HouseOf(peekid), kind[peekid], 0, 292, 250)
+	Local s = masknames[kind[peekid]]
+	If kind[peekid] <= #LION Then s = s .. " (" .. kind[peekid] .. ")"
+	p_TextBox(232, 472, 300, 30, s, 3, #COLTEXT)
+	p_Button(#BTSEEN, 302, 512, 160, 42, "Keep the secret", True)
+EndFunction
+
+Function p_DrawPass()
+	Local house = side
+	If arranging >= 0 Then house = arranging
+	p_Window(182, 310, 400, 176, "House " .. housenames[house])
+	p_TextBox(182, 364, 400, 26, "House " .. housenames[1 - house] .. ", please look away.", 2, #COLTEXT)
+	p_Button(#BTREADY, 282, 412, 200, 48, "I'm ready", True)
+EndFunction
+
+Function p_DrawOver()
+	p_Window(172, 310, 420, 170, ending)
+	p_TextBox(172, 360, 420, 30, message, 2, #COLTEXT)
+	p_Button(#BTCLOSE, 204, 414, 170, 42, "See the floor", False)
+	p_Button(#BTNEW, 390, 414, 170, 42, "New game", True)
+EndFunction
+
+; The stage on which two figures take off their masks
+Function p_DrawDuel()
+	Box(98, 206, 568, 344, #COLLINE)
+	DisplayBrush(6, 102, 210)
+	For Local i = 0 To 1
+		Local d = duel.who[i]
+		If d.on = True
+			Local col = 0
+			If d.open = True Then col = d.mask
+			p_BigFigure(d.house, col, d.row, d.x, d.y)
+		EndIf
+	Next
+	For Local i = 0 To flycount - 1
+		Local fly = flying[i]
+		DisplayBrushPart(5, (Int(fly.age / 2) % 8) * 80, fly.house * 80, Int(fly.x) - 40, Int(fly.y) - 40, 80, 80)
+	Next
+	p_DrawEffects()
+	For Local i = 0 To 1
+		Local d = duel.who[i]
+		If d.open = True
+			Local s = masknames[d.mask]
+			If d.mask <= #LION Then s = s .. " " .. (d.mask + d.lit)
+			p_TextBox(122 + i * 294, 506, 234, 34, s, 3, housecolors[d.house])
+			If (d.lit > 0) And (d.mask <= #LION) Then p_TextBox(122 + i * 294, 220, 234, 24, "In the spotlight: +1", 2, #COLGOLD)
+		EndIf
+	Next
+EndFunction
+
+Function p_Render()
+	DisplayBrush(1, 0, 0)
+	p_DrawFloor()
+	p_DrawFigures()
+	p_DrawTargets()
+	If duel.on = False Then p_DrawEffects()
+	p_DrawPanel()
+	If duel.on = True
+		p_DrawDuel()
+	ElseIf gstate = #STSETUP
+		p_DrawSetup()
+	ElseIf gstate = #STHELP
+		p_DrawHelp()
+	ElseIf gstate = #STCHOICE
+		p_DrawChoice()
+	ElseIf gstate = #STPEEK
+		p_DrawPeek()
+	ElseIf gstate = #STPASS
+		p_DrawPass()
+	ElseIf (gstate = #STOVER) And (incine = False)
+		p_DrawOver()
+	EndIf
+	Flip()
+EndFunction
+
+; ================================================================ input and timing
+
+Function p_OnMouse(msg)
+	clicked = True
+	clickx = MouseX()
+	clicky = MouseY()
+EndFunction
+
+Function p_OnKey(msg)
+	; ignore anything that does not arrive as a named key
+	Local key = RawGet(msg, "key")
+	If GetType(key) = #STRING Then keyhit = key
+EndFunction
+
+; Let the event handlers run
+Function p_Pump()
+	For Local i = 1 To 6
+		CheckEvent()
+	Next
+EndFunction
+
+; Sleep until the next frame is due
+Function p_NextFrame()
+	p_Pump()
+	Local left = #FRAMEMS - (GetTimer(1) - lastframe)
+	If left > 1 Then Wait(Int(left), #MILLISECONDS)
+	lastframe = GetTimer(1)
+	tick = tick + 1
+EndFunction
+
+; Called every few dozen positions while the computer thinks
+Function p_ThinkTick()
+	nexttick = nodes + 40
+	Local now = GetTimer(1)
+	If now - thinkstart > thinktime Then stopnow = True
+	If now - lastframe >= 70
+		p_MoveEffects()
+		p_Render()
+		p_Pump()
+		lastframe = GetTimer(1)
+		tick = tick + 2
+		If clicked = True
+			If p_ButtonAt(clickx, clicky) > 0
+				stopnow = True
+				cancelled = True
+			Else
+				clicked = False
+			EndIf
+		EndIf
+		keyhit = ""
+	EndIf
+EndFunction
+
+; ================================================================ scenes
+
+Function p_Particle(what, x, y, vx, vy, weight, life)
+	If pcount >= #MAXPARTS Then Return
+	parts[pcount] = {kind = what, x = x, y = y, vx = vx, vy = vy, weight = weight, life = life, age = 0, spin = Rnd(12)}
+	pcount = pcount + 1
+EndFunction
+
+Function p_Burst(what, x, y, num, speed, weight, life)
+	For Local i = 1 To num
+		Local a = Rnd(628) / 100
+		Local v = speed * (0.35 + Rnd(65) / 100)
+		p_Particle(what, x, y, Cos(a) * v, Sin(a) * v - speed * 0.4, weight, life + Rnd(8))
+	Next
+EndFunction
+
+Function p_MoveEffects()
+	Local i = 0
+	While i < pcount
+		Local p = parts[i]
+		p.age = p.age + 1
+		If p.age >= p.life
+			pcount = pcount - 1
+			parts[i] = parts[pcount]
+		Else
+			p.x = p.x + p.vx
+			p.y = p.y + p.vy
+			p.vy = p.vy + p.weight
+			i = i + 1
+		EndIf
+	Wend
+	For Local j = 0 To flycount - 1
+		Local fly = flying[j]
+		fly.age = fly.age + 1
+		fly.x = fly.x + fly.vx
+		fly.y = fly.y + fly.vy
+		fly.vy = fly.vy + 0.9
+	Next
+EndFunction
+
+; Show one frame of a scene.  A click ends the scene early; a click on a
+; button is kept, so that it also takes effect afterwards.
+Function p_Frame()
+	If skip = True Then Return
+	p_MoveEffects()
+	p_Render()
+	p_NextFrame()
+	If clicked = True
+		skip = True
+		If p_ButtonAt(clickx, clicky) = 0 Then clicked = False
+	EndIf
+	If keyhit <> ""
+		skip = True
+		keyhit = ""
+	EndIf
+EndFunction
+
+Function p_Frames(num)
+	For Local i = 1 To num
+		p_Frame()
+	Next
+EndFunction
+
+Function p_BeginScene()
+	skip = False
+	incine = True
+EndFunction
+
+Function p_EndScene()
+	incine = False
+	actor.id = -1
+	duel.on = False
+	flycount = 0
+	If skip = True Then pcount = 0
+EndFunction
+
+; Walk or leap from one square to another; "part" is how far to go
+Function p_Walk(id, f, t, part)
+	Local x1 = p_SquareX(f)
+	Local y1 = p_SquareY(f)
+	Local x2 = x1 + (p_SquareX(t) - x1) * part
+	Local y2 = y1 + (p_SquareY(t) - y1) * part
+	Local num = 7
+	Local high = 7
+	Local snd = #SNSTEP
+	If p_Distance(f, t) = 2
+		num = 13
+		high = 70
+		snd = #SNLEAP
+	EndIf
+	actor.id = id
+	If skip = False Then p_Play(snd)
+	For Local i = 1 To num
+		actor.x = x1 + (x2 - x1) * i / num
+		actor.y = y1 + (y2 - y1) * i / num
+		actor.lift = Sin(#PI * i / num) * high
+		p_Frame()
+	Next
+	actor.lift = 0
+EndFunction
+
+; Both masks come off, and one or both figures leave the stage
+Function p_DuelScene(ida, idd, lita, litd, res)
+	Local a = {on = True, open = False, house = p_HouseOf(ida), mask = kind[ida], lit = lita, row = 0, x = 110, y = 262}
+	Local d = {on = True, open = False, house = p_HouseOf(idd), mask = kind[idd], lit = litd, row = 0, x = 474, y = 262}
+	duel.who = {a, d}
+	duel.on = True
+	flycount = 0
+	pcount = 0
+	p_Play(#SNDRUM)
+	Local wait1 = 5
+	If prefs.duels = 2 Then wait1 = 14
+	For Local i = 1 To wait1
+		a.x = 110 + 39 * i / wait1
+		d.x = 474 - 39 * i / wait1
+		a.y = 262 - Abs(Sin(#PI * i / 5)) * 6
+		d.y = 262 - Abs(Sin(#PI * i / 5)) * 6
+		p_Frame()
+	Next
+	a.y = 262
+	d.y = 262
+	a.open = True
+	d.open = True
+	If skip = False
+		p_Play(#SNREVEAL)
+		flying[0] = {house = a.house, x = a.x + 90, y = 330, vx = -5, vy = -11, age = 0}
+		flying[1] = {house = d.house, x = d.x + 90, y = 330, vx = 5, vy = -11, age = 0}
+		flycount = 2
+		p_Burst(#FXSTAR, a.x + 90, 330, 7, 6, 0.1, 14)
+		p_Burst(#FXSTAR, d.x + 90, 330, 7, 6, 0.1, 14)
+	EndIf
+	p_Frames(9)
+	flycount = 0
+	If prefs.duels = 2 Then p_Frames(9)
+
+	If skip = False
+		If d.mask = #TRAPDOOR
+			p_Play(#SNTRAP)
+		ElseIf ((a.mask = #FOX) And (d.mask >= #BEAR)) Or ((d.mask = #FOX) And (a.mask >= #BEAR))
+			p_Play(#SNFOX)
+		Else
+			p_Play(#SNBEATEN)
+		EndIf
+	EndIf
+	; the loser shows the second row of the picture and sinks away
+	If res <> #WINS Then p_Beaten(a)
+	If res <> #LOSES Then p_Beaten(d)
+	For Local i = 1 To 14
+		If res <> #WINS Then p_Sink(a, i)
+		If res <> #LOSES Then p_Sink(d, i)
+		If res = #WINS Then a.y = 262 - Abs(Sin(#PI * i / 7)) * 14
+		If res = #LOSES Then d.y = 262 - Abs(Sin(#PI * i / 7)) * 14
+		p_Frame()
+	Next
+	If prefs.duels = 2 Then p_Frames(12)
+EndFunction
+
+Function p_Beaten(d)
+	d.row = 1
+	If skip = False
+		p_Burst(#FXSAFFRON + d.house, d.x + 90, 340, 16, 7, 0.3, 20)
+		p_Burst(#FXPUFF, d.x + 90, 450, 6, 4, -0.05, 14)
+		If d.mask = #MUSICBOX Then p_Burst(#FXNOTE, d.x + 90, 400, 14, 6, -0.05, 24)
+	EndIf
+EndFunction
+
+Function p_Sink(d, i)
+	If i > 9
+		d.on = False
+		If (i = 10) And (skip = False) Then p_Burst(#FXPUFF, d.x + 90, 420, 9, 5, -0.05, 14)
+	EndIf
+EndFunction
+
+; ================================================================ playing the game
+
+; "Wolf (5)", or just "Trapdoor"
+Function p_Title(id)
+	If kind[id] <= #LION Then Return(masknames[kind[id]] .. " (" .. kind[id] .. ")")
+	Return(masknames[kind[id]])
+EndFunction
+
+Function p_Report(ida, idd, res)
+	Local a = housenames[p_HouseOf(ida)] .. "'s " .. p_Title(ida)
+	Local d = p_Title(idd)
+	If kind[idd] = #MUSICBOX Then Return(a .. " finds the music box!")
+	If kind[idd] = #TRAPDOOR
+		If res = #WINS Then Return(a .. " shuts a trapdoor.")
+		Return(a .. " falls through a trapdoor.")
+	EndIf
+	If res = #BOTHGO Then Return(a .. " and " .. d .. " both leave.")
+	If (kind[ida] = #FOX) And (res = #WINS) And (kind[idd] >= #BEAR) Then Return(a .. " outwits " .. d .. "!")
+	If (kind[idd] = #FOX) And (res = #LOSES) And (kind[ida] >= #BEAR) Then Return(a .. " is outwitted by " .. d .. "!")
+	If res = #WINS Then Return(a .. " beats " .. d .. ".")
+	Return(a .. " loses to " .. d .. ".")
+EndFunction
+
+Function p_SetViewer()
+	If winner <> -1
+		viewer = #SEEALL
+	ElseIf prefs.mode = 0
+		viewer = prefs.human
+		turned = prefs.human
+	ElseIf prefs.mode = 1
+		viewer = side
+		turned = side
+	Else
+		viewer = #SEEALL
+		turned = 0
+	EndIf
+EndFunction
+
+Function p_Finish(result, title, txt)
+	winner = result
+	ending = title
+	message = txt
+	p_SetViewer()
+	gstate = #STOVER
+	If result = 2
+		p_Play(#SNDRAW)
+	Else
+		p_Play(#SNWIN)
+		For Local i = 1 To 4
+			p_Burst(#FXSAFFRON + result, 100 + i * 110, 200 + Rnd(200), 12, 7, 0.12, 40)
+			p_Burst(#FXNOTE, 100 + i * 110, 200 + Rnd(200), 4, 5, -0.05, 40)
+		Next
+	EndIf
+EndFunction
+
+; Hand the turn to the other house and look for the end of the game
+Function p_EndTurn()
+	side = 1 - side
+	turns = turns + 1
+	quiet = quiet + 1
+	selected = -1
+	hintf = -1
+	hintt = -1
+	cursor = -1
+	p_ListLegal()
+	Local mine = p_HasDancers(side)
+	Local theirs = p_HasDancers(1 - side)
+	If (mine = False) And (theirs = False)
+		p_Finish(2, "Nobody wins", "The last dancers have left the floor.")
+		Return
+	ElseIf theirs = False
+		p_Finish(side, "House " .. housenames[side] .. " wins!", "House " .. housenames[1 - side] .. " has nobody left who can walk.")
+		Return
+	ElseIf lnum = 0
+		p_Finish(1 - side, "House " .. housenames[1 - side] .. " wins!", "House " .. housenames[side] .. " has nobody left who can move.")
+		Return
+	EndIf
+	If quiet >= #QUIETLIMIT
+		p_Finish(2, "Nobody wins", "A hundred turns without a duel. The ball is over.")
+		Return
+	EndIf
+	If prefs.mode = 1
+		; nothing secret on screen until the next player is ready
+		viewer = #SEENONE
+		turned = side
+		arranging = -1
+		gstate = #STPASS
+	Else
+		p_SetViewer()
+		gstate = #STPLAY
+	EndIf
+EndFunction
+
+Function p_DoMove(f, t)
+	Local id = occ[f]
+	Local foe = occ[t]
+	Local lita = spot[f]
+	Local litd = spot[t]
+	trail[trailnum] = {id = id, from = f}
+	trailnum = trailnum + 1
+	selected = -1
+	hintf = -1
+	hintt = -1
+	cursor = -1
+	lastf = -1
+	lastt = -1
+	message = ""
+	If p_Distance(f, t) = 2 Then shown[id] = True
+	p_BeginScene()
+	If foe < 0
+		p_Walk(id, f, t, 1)
+		p_EndScene()
+		occ[f] = #NOBODY
+		occ[t] = id
+		pos[id] = t
+		moved[id] = True
+		p_Play(#SNPLACE)
+	Else
+		Local res = p_Outcome(kind[id], kind[foe], lita, litd)
+		p_Walk(id, f, t, 0.55)
+		If prefs.duels > 0 Then p_DuelScene(id, foe, lita, litd, res)
+		message = p_Report(id, foe, res)
+		duel.on = False
+		If (prefs.duels = 0) Or (skip = True)
+			If kind[foe] = #TRAPDOOR
+				p_Play(#SNTRAP)
+			Else
+				p_Play(#SNBEATEN)
+			EndIf
+		EndIf
+		shown[id] = True
+		shown[foe] = True
+		moved[id] = True
+		quiet = -1
+		Local px = p_SquareX(t) + 40
+		Local py = p_SquareY(t) + 30
+		If res <> #LOSES Then p_Leave(foe)
+		If res <> #WINS Then p_Leave(id)
+		If res = #WINS
+			occ[f] = #NOBODY
+			occ[t] = id
+			pos[id] = t
+		EndIf
+		p_EndScene()
+		If res <> #LOSES Then p_Burst(#FXSAFFRON + p_HouseOf(foe), px, py, 10, 5, 0.25, 18)
+		If res <> #WINS Then p_Burst(#FXSAFFRON + p_HouseOf(id), px, py, 10, 5, 0.25, 18)
+	EndIf
+	lastf = f
+	lastt = t
+	If foe >= 0
+		If kind[foe] = #MUSICBOX
+			p_Finish(side, "House " .. housenames[side] .. " wins!", message)
+			Return
+		EndIf
+	EndIf
+	p_EndTurn()
+EndFunction
+
+; An Owl looks behind a neighbor's mask instead of moving
+Function p_DoPeek(f, t)
+	Local id = occ[f]
+	Local foe = occ[t]
+	shown[id] = True
+	peeked[foe] = True
+	trail[trailnum] = {id = id, from = -1}
+	trailnum = trailnum + 1
+	selected = -1
+	lastf = f
+	lastt = t
+	message = housenames[side] .. "'s Owl peeks behind a mask."
+	p_Play(#SNPEEK)
+	If p_HumanTurn() = True
+		peekid = foe
+		gstate = #STPEEK
+	Else
+		p_EndTurn()
+	EndIf
+EndFunction
+
+Function p_ComputerMove()
+	Local start = GetTimer(1)
+	thinking = True
+	p_Render()
+	Local i = p_Think(prefs.level)
+	; quick replies feel rushed, so wait for half a second in all
+	While (GetTimer(1) - start < 500) And (clicked = False)
+		p_MoveEffects()
+		p_Render()
+		p_NextFrame()
+	Wend
+	thinking = False
+	If i < 0 Then Return
+	If clicked = True Then Return
+	If lpeek[i] = True
+		p_DoPeek(lf[i], lt[i])
+	Else
+		p_DoMove(lf[i], lt[i])
+	EndIf
+EndFunction
+
+Function p_Hint()
+	If p_HumanTurn() = False Then Return
+	thinking = True
+	Local i = p_Think(1)
+	thinking = False
+	If i < 0 Then Return
+	selected = -1
+	hintf = lf[i]
+	hintt = lt[i]
+	message = "How about this move?"
+	If lpeek[i] = True Then message = "How about a peek?"
+EndFunction
+
+Function p_StartPlay()
+	playing = True
+	arranging = -1
+	selected = -1
+	cursor = -1
+	message = "The music starts."
+	p_ListLegal()
+	If prefs.mode = 1
+		viewer = #SEENONE
+		turned = side
+		gstate = #STPASS
+	Else
+		p_SetViewer()
+		gstate = #STPLAY
+	EndIf
+EndFunction
+
+Function p_StartArranging(house)
+	arranging = house
+	viewer = house
+	turned = house
+	selected = -1
+	cursor = -1
+	gstate = #STARRANGE
+	message = "Click two places to swap them, then press Ready."
+	Local done = False
+	If (prefs.mode = 0) And (prefs.layout <> "") Then done = p_PlaceFromText(house, prefs.layout)
+	If done = False Then p_PlaceRandom(house)
+EndFunction
+
+Function p_StartGame()
+	p_ClearFloor()
+	playing = False
+	trail = {}
+	trailnum = 0
+	pcount = 0
+	lastf = -1
+	lastt = -1
+	hintf = -1
+	hintt = -1
+	ending = ""
+	If prefs.mode = 0
+		p_PlaceRandom(1 - prefs.human)
+		p_StartArranging(prefs.human)
+	ElseIf prefs.mode = 1
+		p_StartArranging(0)
+	Else
+		p_PlaceRandom(0)
+		p_PlaceRandom(1)
+		p_StartPlay()
+	EndIf
+EndFunction
+
+; The house that is lining up has finished
+Function p_Ready()
+	If prefs.mode = 0
+		prefs.layout = p_LayoutText(arranging)
+		p_StartPlay()
+	ElseIf arranging = 0
+		arranging = 1
+		viewer = #SEENONE
+		selected = -1
+		gstate = #STPASS
+		message = ""
+	Else
+		p_StartPlay()
+	EndIf
+EndFunction
+
+Function p_SwapPlaces(a, z)
+	Local ida = occ[a]
+	Local idz = occ[z]
+	occ[a] = idz
+	occ[z] = ida
+	If ida >= 0 Then pos[ida] = z
+	If idz >= 0 Then pos[idz] = a
+	p_Play(#SNPLACE)
+EndFunction
+
+; A click or Return on a square
+Function p_ChooseSquare(sq)
+	If sq < 0 Then Return
+	If gstate = #STARRANGE
+		If p_InHome(arranging, sq) = False Then Return
+		If selected < 0
+			selected = sq
+			p_Play(#SNCLICK)
+			If occ[sq] >= 0 Then message = p_Title(occ[sq]) .. ". " .. maskhelp[kind[occ[sq]]]
+		Else
+			If selected <> sq Then p_SwapPlaces(selected, sq)
+			selected = -1
+			message = "Click two places to swap them, then press Ready."
+		EndIf
+		Return
+	EndIf
+	If p_HumanTurn() = False Then Return
+	hintf = -1
+	hintt = -1
+	Local go = False
+	Local look = False
+	If selected >= 0
+		For Local i = 0 To lnum - 1
+			If (lf[i] = selected) And (lt[i] = sq)
+				If lpeek[i] = True Then look = True
+				If lpeek[i] = False Then go = True
+			EndIf
+		Next
+	EndIf
+	If look = True
+		choicef = selected
+		choicet = sq
+		gstate = #STCHOICE
+	ElseIf go = True
+		p_DoMove(selected, sq)
+	ElseIf (occ[sq] >= 0) And (selected <> sq)
+		selected = -1
+		Local id = occ[sq]
+		If p_HouseOf(id) = side
+			message = p_Title(id) .. ". " .. maskhelp[kind[id]]
+			If kind[id] <= #LION
+				selected = sq
+				p_Play(#SNCLICK)
+			EndIf
+		ElseIf p_Visible(id) = True
+			message = "That is the rival " .. p_Title(id) .. "."
+		ElseIf moved[id] = True
+			message = "Who is it? It has moved, so it can walk."
+		Else
+			message = "Who is it? It has not moved yet."
+		EndIf
+	Else
+		selected = -1
+		message = ""
+	EndIf
+EndFunction
+
+helpfrom = #STPLAY          ; where to return to from the help window
+
+Function p_Press(id)
+	p_Play(#SNCLICK)
+	If id = #BTNEW
+		gstate = #STSETUP
+		If playing = False
+			p_ClearFloor()
+			message = ""
+		EndIf
+	ElseIf id = #BTHINT
+		p_Hint()
+	ElseIf id = #BTDUELS
+		prefs.duels = (prefs.duels + 2) % 3
+	ElseIf id = #BTSOUND
+		prefs.sound = 1 - prefs.sound
+	ElseIf id = #BTHELP
+		If gstate = #STOVER Then gstate = #STPLAY
+		helpfrom = gstate
+		gstate = #STHELP
+	ElseIf id = #BTCLOSE
+		If gstate = #STHELP
+			gstate = helpfrom
+		ElseIf playing = True
+			gstate = #STPLAY
+		EndIf
+	ElseIf id = #BTSTART
+		p_StartGame()
+	ElseIf id = #BTSHUFFLE
+		selected = -1
+		For Local slot = 0 To #SLOTS - 1
+			occ[p_SlotSquare(arranging, slot)] = #NOBODY
+		Next
+		p_PlaceRandom(arranging)
+	ElseIf id = #BTREADY
+		If gstate = #STARRANGE
+			p_Ready()
+		ElseIf arranging >= 0
+			p_StartArranging(arranging)
+		Else
+			p_SetViewer()
+			gstate = #STPLAY
+		EndIf
+	ElseIf id = #BTDUEL
+		gstate = #STPLAY
+		p_DoMove(choicef, choicet)
+	ElseIf id = #BTPEEK
+		gstate = #STPLAY
+		p_DoPeek(choicef, choicet)
+	ElseIf id = #BTSEEN
+		p_EndTurn()
+	ElseIf id >= #BTLEVEL
+		prefs.level = id - #BTLEVEL
+	ElseIf id >= #BTSIDE
+		prefs.human = id - #BTSIDE
+	ElseIf id >= #BTMODE
+		prefs.mode = id - #BTMODE
+	EndIf
+	SavePrefs(prefs)
+EndFunction
+
+Function p_KeyPress(key)
+	If key = "ENTER" Then key = "RETURN"
+	If gstate = #STSETUP
+		If key = "RETURN" Then p_Press(#BTSTART)
+		If (key = "ESC") And (playing = True) Then p_Press(#BTCLOSE)
+		Return
+	ElseIf gstate = #STPASS
+		If key = "RETURN" Then p_Press(#BTREADY)
+		Return
+	ElseIf gstate = #STCHOICE
+		If key = "RETURN" Then p_Press(#BTPEEK)
+		If key = "ESC" Then gstate = #STPLAY
+		Return
+	ElseIf gstate = #STPEEK
+		If key = "RETURN" Then p_Press(#BTSEEN)
+		Return
+	ElseIf (gstate = #STHELP) Or (gstate = #STOVER)
+		If (key = "RETURN") Or (key = "ESC") Then p_Press(#BTCLOSE)
+		Return
+	EndIf
+
+	Local dx = 0
+	Local dy = 0
+	If key = "UP"
+		dy = 1
+	ElseIf key = "DOWN"
+		dy = -1
+	ElseIf key = "LEFT"
+		dx = -1
+	ElseIf key = "RIGHT"
+		dx = 1
+	ElseIf key = "RETURN"
+		p_ChooseSquare(cursor)
+	ElseIf key = "ESC"
+		selected = -1
+		cursor = -1
+	ElseIf (key = "n") Or (key = "N")
+		p_Press(#BTNEW)
+	ElseIf (key = "h") Or (key = "H")
+		If gstate = #STPLAY Then p_Press(#BTHINT)
+	ElseIf (key = "d") Or (key = "D")
+		p_Press(#BTDUELS)
+	ElseIf (key = "s") Or (key = "S")
+		p_Press(#BTSOUND)
+	EndIf
+	If (dx <> 0) Or (dy <> 0)
+		If cursor < 0
+			cursor = 13
+			If turned = 1 Then cursor = 67
+		Else
+			If turned = 1
+				dx = -dx
+				dy = -dy
+			EndIf
+			Local c = cursor % 9 + dx
+			Local r = Int(cursor / 9) + dy
+			If (c >= 0) And (c <= 8) And (r >= 0) And (r <= 8) Then cursor = c + r * 9
+		EndIf
+	EndIf
+EndFunction
+
+; One round of the main loop
+Function p_Step()
+	If clicked = True
+		clicked = False
+		Local id = p_ButtonAt(clickx, clicky)
+		If id > 0
+			p_Press(id)
+		ElseIf (gstate = #STPLAY) Or (gstate = #STARRANGE)
+			cursor = -1
+			p_ChooseSquare(p_SquareAt(clickx, clicky))
+		ElseIf gstate = #STCHOICE
+			gstate = #STPLAY
+			selected = -1
+		EndIf
+	EndIf
+	If keyhit <> ""
+		Local key = keyhit
+		keyhit = ""
+		p_KeyPress(key)
+	EndIf
+	If (gstate = #STPLAY) And (playing = True) And (winner = -1) And (clicked = False)
+		If p_HumanTurn() = False Then p_ComputerMove()
+	EndIf
+	p_MoveEffects()
+	p_Render()
+	p_NextFrame()
+EndFunction
+
+; ================================================================ main program
+
+LoadPrefs(prefs)
+EscapeQuit(False)
+OpenFont(1, #SANS, 14)
+OpenFont(2, #SANS, 16)
+OpenFont(3, #SANS, 22)
+OpenFont(4, #SANS, 28)
+SetFillStyle(#FILLCOLOR)
+
+StartTimer(1)
+p_InitRules()
+
+BeginDoubleBuffer()
+InstallEventHandler({OnMouseDown = p_OnMouse, OnKeyDown = p_OnKey})
+
+Repeat
+	p_Step()
+Forever
